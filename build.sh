@@ -66,9 +66,10 @@ rocky)
 	# stops with "Unsupported distribution".  Pinned to master of
 	# 2026-09-15.
 	KPATCH_REF=74ac9ffe96df2704eb6f141bc7e680a7f449503e
-	# The 10.2 GA kernel, whose klp-build is lent to 10.0 and 10.1.
+	# The 10.2 GA kernel, whose klp-build is lent to 10.0 and 10.1.  Under
+	# vault: 10.2 left pub when 10.3 came out.
 	KLP_DONOR=6.12.0-211.16.1.el10_2.0.1
-	KLP_DONOR_URL=https://dl.rockylinux.org/pub/rocky/10.2/BaseOS/source/tree/Packages/k/kernel-$KLP_DONOR.src.rpm ;;
+	KLP_DONOR_URL=$VAULTROOT/10.2/BaseOS/source/tree/Packages/k/kernel-$KLP_DONOR.src.rpm ;;
 *) echo "unknown distribution $DISTRO"; exit 2 ;;
 esac
 OUT=/w/out
