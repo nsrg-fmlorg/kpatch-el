@@ -19,6 +19,8 @@ once it passes.
 | CVE-2026-99288 | "NoisyTCP": unhashed sockets accepted by the lockless established lookup, remote kernel panic | 4e2b3ef19e0e |
 | CVE-2022-3344 | KVM nested SVM: a vCPU reset while L2 is active, host crash | 917401f26a6a, 16ae56d7e052, f9697df25143, ed129ec9057f |
 | CVE-2026-99312 | KVM: stale MMU context after INIT while L2 is active | c7c288d178cb |
+| CVE-2026-143201 | GRO merges packets of different protocols on devices without a link layer header (ipgre), a write into skb_shared_info | 511582022bfd |
+| CVE-2026-143467 | vhost: a completion batch runs past the end of a small used ring, a host out-of-bounds write from a guest | 5570a998b884 |
 
 The two KVM fixes matter on AMD hosts with nested virtualization enabled
 (`kvm_amd nested=1`); 9 and 10 already have CVE-2022-3344's, and
@@ -126,6 +128,7 @@ one over it with `scripts/livepatch.sh`, and checks that:
 | `patches/<distro>/<nvr>.diff`, `patches/<distro>/kpatch/<nvr>.diff` | The fixes for one kernel, for klp-build and for kpatch-build |
 | `tools/kernels.tsv` | The kernels CI builds: distribution, minor, kernel version |
 | `tools/select-kernels.py` | Which of them a CI run takes |
+| `tools/release-table.py` | The table of released modules, from the CI runs whose build and load test passed |
 | `tools/mkdiffs.sh` | Makes CVE-2026-98432's port for every kernel of a minor and checks it against `tools/ref/` |
 | `tools/prep.py` | Applies an SRPM's own patches to its tarball, as `%prep` does, before porting |
 | `tools/port.py` | CVE-2026-98432's change, applied to a kernel tree |

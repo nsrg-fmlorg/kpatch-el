@@ -164,6 +164,8 @@ grep -q 'kfree_rcu(rcu_deref' "$D" && has="$has 98432"
 grep -qE '^\+.*(hlist_nulls_unhashed_lockless|READ_ONCE\(sk->sk_nulls_node.pprev)' "$D" && has="$has lookup"
 grep -q '^+++ b/net/ipv4/syncookies.c' "$D" && has="$has syncookies"
 grep -q '^+++ b/net/ipv4/tcp_input.c' "$D" && has="$has fastopen"
+grep -q '^+.*diffs |= p->protocol != skb->protocol;' "$D" && has="$has gro"
+grep -q '^+++ b/drivers/vhost/vhost.c' "$D" && has="$has vhost"
 kvmfns= svmfns=
 # The KVM part differs between the two forms of the port; take it from the
 # one that was built.

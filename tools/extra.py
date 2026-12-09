@@ -1,4 +1,5 @@
-"""Apply the fixes of CVE-2026-99288, CVE-2022-3344 and CVE-2026-99312.
+"""Apply the fixes of CVE-2026-99288, CVE-2022-3344, CVE-2026-99312,
+CVE-2026-143201 and CVE-2026-143467.
 
 usage: extra.py [--kpatch | --klp [--lent]] <tree> [<kpatch tree>]
 
@@ -10,6 +11,9 @@ in the tree that is built (see kvm_callers()): the second with --kpatch,
 for 8 and 9, the first with --klp, for 10 (--lent: 10.0 and 10.1).  Prints one line,
 "<part>=<form>" for each part, and exits 1 when a part has no form, 2 when
 it has several; nothing is written then.
+
+The last two are one-line changes whose context differs between 8, 9 and
+10, so they are made in place (vhost, gro) rather than from a form.
 """
 import glob
 import os
@@ -64,6 +68,36 @@ if 'leave_nested' not in X86 and not skip['kvm']:
 # it whole; with it, only CVE-2026-99312's hunk is missing.
 kvm_form = 'inithunk' if 'kvm_leave_nested' in X86 else 'el8'
 
+# CVE-2026-143467 (upstream 5570a998b884): a completion batch is split at
+# the end of the used ring only once.  The function is vhost_add_used_n()
+# before upstream split it, vhost_add_used_n_ooo() after; the split is the
+# same in both, ending in "r = ..." or "return ...".
+VHOST_FILE = 'drivers/vhost/vhost.c'
+VHOST_RE = re.compile(
+    r'(?P<i>\t)start = vq->last_used_idx & \(vq->num - 1\);\n'
+    r'\tn = vq->num - start;\n'
+    r'\tif \(n < count\) \{\n'
+    r'\t\tr = __vhost_add_used_n\(vq, heads, n\);\n'
+    r'\t\tif \(r < 0\)\n\t\t\treturn r;\n'
+    r'\t\theads \+= n;\n\t\tcount -= n;\n'
+    r'\t\}\n'
+    r'\t(?P<tail>r = |return )__vhost_add_used_n\(vq, heads, count\);\n')
+VHOST_NEW = ('\tdo {\n'
+             '\t\tstart = vq->last_used_idx & (vq->num - 1);\n'
+             '\t\tn = min(vq->num - start, count);\n'
+             '\t\tr = __vhost_add_used_n(vq, heads, n);\n'
+             '\t\tif (r < 0)\n\t\t\treturn r;\n'
+             '\t\theads += n;\n\t\tcount -= n;\n'
+             '\t} while (count);\n')
+# CVE-2026-143201 (upstream 511582022bfd): gro_list_prepare() does not
+# compare skb->protocol, which carries nothing a device without a link
+# layer header compares otherwise.  In net/core/gro.c from 5.15 on (and
+# where RHEL took that), in net/core/dev.c before.
+GRO_FILE = next((f for f in ('net/core/gro.c', 'net/core/dev.c')
+                 if 'static void gro_list_prepare(' in text(f)), None)
+GRO_OLD = '\t\tdiffs = (unsigned long)p->dev ^ (unsigned long)skb->dev;\n'
+GRO_NEW = GRO_OLD + '\t\tdiffs |= p->protocol != skb->protocol;\n'
+
 
 def patch(tree, diff, *extra):
     return subprocess.run(['patch', '-f', '-p1', '-F0', '-s', '--no-backup-if-mismatch',
@@ -91,6 +125,22 @@ for part in ('lookup4', 'lookup6', 'syncookies', 'fastopen', 'migrate', 'kvm'):
     else:
         rc = max(rc, 2 if ok else 1)
         res.append(f"{part}={'SEVERAL' if ok else 'NONE'}" + (f'({kvm_form})' if part == 'kvm' else ''))
+v = text(VHOST_FILE)
+if 'n = min(vq->num - start, count);' in v:
+    res.append('vhost=fixed')
+elif len(VHOST_RE.findall(v)) == 1:
+    res.append('vhost=edit')
+else:
+    rc = max(rc, 1)
+    res.append('vhost=NONE')
+g = text(GRO_FILE) if GRO_FILE else ''
+if 'diffs |= p->protocol != skb->protocol;' in g:
+    res.append('gro=fixed')
+elif g.count(GRO_OLD) == 1:
+    res.append('gro=edit')
+else:
+    rc = max(rc, 1)
+    res.append('gro=NONE')
 print(' '.join(res))
 if rc:
     sys.exit(rc)
@@ -175,6 +225,14 @@ def kvm_callers(t, forced):
 kvm_todo = [d for d in todo if os.path.basename(d).startswith('kvm.')]
 LOCKLESS = 'hlist_nulls_unhashed_lockless(' in text('include/linux/list_nulls.h')
 for n, t in enumerate(trees):
+    if 'vhost=edit' in res:
+        def vhost(s):
+            m = VHOST_RE.search(s)
+            new = VHOST_NEW + ('\treturn 0;\n' if m['tail'] == 'return ' else '')
+            return s[:m.start()] + new + s[m.end():]
+        edit(t, VHOST_FILE, vhost)
+    if 'gro=edit' in res:
+        edit(t, GRO_FILE, lambda s: s.replace(GRO_OLD, GRO_NEW))
     callers = kvm_todo and n == {'--kpatch': 1, '--klp': 0}.get(mode)
     if callers:
         x86 = open(f'{t}/arch/x86/kvm/x86.c', errors='surrogateescape').read()

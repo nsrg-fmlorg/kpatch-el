@@ -38,7 +38,7 @@ wait_transition() {
 if [ "${FROM_RELEASE:-}" = 1 ]; then
 	# No module is copied over: the name is the one livepatch.sh derives.
 	k=$(uname -r)
-	name=livepatch_el_r1_$(echo "${k%.x86_64}" | tr '.-' '__')
+	name=livepatch_el_r2_$(echo "${k%.x86_64}" | tr '.-' '__')
 else
 	name=$(modinfo -F name "$ko")
 fi
@@ -168,6 +168,25 @@ for f in $fns; do
 		bad "function $f not in the livepatch"
 	fi
 done
+# CVE-2026-143201: gro_list_prepare() is static and may be inlined into
+# dev_gro_receive(); one of the two is replaced.
+if has gro; then
+	if compgen -G "/sys/kernel/livepatch/$name/vmlinux/gro_list_prepare,*" >/dev/null ||
+	   compgen -G "/sys/kernel/livepatch/$name/vmlinux/dev_gro_receive,*" >/dev/null; then
+		echo "function gro_list_prepare or dev_gro_receive: patched"
+	else
+		bad "neither gro_list_prepare nor dev_gro_receive in the livepatch"
+	fi
+fi
+# CVE-2026-143467: vhost_add_used_n() (or _ooo()) in vhost, which is not
+# loaded here; the object is there and applies when vhost is loaded.
+if has vhost; then
+	if compgen -G "/sys/kernel/livepatch/$name/vhost/vhost_add_used_n*" >/dev/null; then
+		echo "function vhost/vhost_add_used_n: in the livepatch"
+	else
+		bad "vhost_add_used_n not in the livepatch"
+	fi
+fi
 # CVE-2022-3344 and CVE-2026-99312: the vCPU reset in kvm.
 if ! has kvm; then
 	echo "note: no KVM fix in this kernel's module"
@@ -189,7 +208,7 @@ fi
 # Nothing in kvm_intel changes, so it is no object of the livepatch.
 # The last 9.9 and 10.3 kernels have the network fixes, and only KVM is left.
 want=
-if [ -n "$need99999" ] || has 98432 || has lookup || has syncookies || has fastopen; then
+if [ -n "$need99999" ] || has 98432 || has lookup || has syncookies || has fastopen || has gro; then
 	want=vmlinux
 fi
 has kvm && want="$want kvm"

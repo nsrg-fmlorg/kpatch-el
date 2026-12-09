@@ -19,6 +19,8 @@ livepatch モジュールで、下の直しのうちそのカーネルに無い�
 | CVE-2026-99288 | 「NoisyTCP」: ロックなしの established 検索がハッシュから外れた socket を受け入れ、遠隔からカーネルを落とせる | 4e2b3ef19e0e |
 | CVE-2022-3344 | KVM の nested SVM: L2 の実行中に vCPU をリセットすると、ホストが落ちる | 917401f26a6a, 16ae56d7e052, f9697df25143, ed129ec9057f |
 | CVE-2026-99312 | KVM: L2 の実行中の INIT の後に古い MMU の状態が残る | c7c288d178cb |
+| CVE-2026-143201 | link 層ヘッダーの無い機器 (ipgre) で GRO が種類の違うパケットをまとめ、skb_shared_info へ書き込む | 511582022bfd |
+| CVE-2026-143467 | vhost: 小さい used ring の端を完了の束がはみ出し、guest からホストの範囲外へ書く | 5570a998b884 |
 
 KVM の二つが効くのは、nested 仮想化を有効にした AMD のホスト
 (`kvm_amd nested=1`) です。9 と 10 には CVE-2022-3344 の直しが既に
@@ -125,6 +127,7 @@ VM で起動します (`tools/loadtest.sh`)。VM の中で
 | `patches/<distro>/<nvr>.diff`、`patches/<distro>/kpatch/<nvr>.diff` | 一つのカーネルの直し。klp-build 用と kpatch-build 用 |
 | `tools/kernels.tsv` | CI がビルドするカーネル: 配布元、minor、カーネルのバージョン |
 | `tools/select-kernels.py` | CI の一回でどれを取るか |
+| `tools/release-table.py` | 出すモジュールの表を、ビルドと読み込み試験が通った CI の run から作る |
 | `tools/mkdiffs.sh` | minor の全カーネルに CVE-2026-98432 を移植し、`tools/ref/` と突き合わせる |
 | `tools/prep.py` | 移植の前に、SRPM 自身のパッチを `%prep` と同じように tarball に当てる |
 | `tools/port.py` | CVE-2026-98432 の変更をカーネルのツリーに当てる |

@@ -50,7 +50,7 @@ AlmaLinux*) DISTRO=almalinux ;;
 Rocky*) DISTRO=rocky ;;
 *) DISTRO=$OSID ;;
 esac
-NAME=livepatch_el_r1_$(echo "${KVER%.x86_64}" | tr '.-' '__')
+NAME=livepatch_el_r2_$(echo "${KVER%.x86_64}" | tr '.-' '__')
 SYS=/sys/kernel/livepatch/$NAME
 row=$(modules | awk -v d="$DISTRO" -v k="$KVER" '$1 == d && $2 == k')
 SHA256=$(echo "$row" | awk '{print $3}')

@@ -82,7 +82,7 @@ for run in runs:
         if r[2] != now:
             why.setdefault(k, f'run {run}: built from another diff')
             continue
-        want = 'livepatch_el_r1_' + nvr.replace('.', '_').replace('-', '_') + '.ko'
+        want = 'livepatch_el_r2_' + nvr.replace('.', '_').replace('-', '_') + '.ko'
         assert r[0] == want, (r[0], want)
         # Rocky and AlmaLinux name the module alike, so a release each.
         row[k] = f'{distro} {nvr}.x86_64 {r[1]} r1-{distro}-{minor}'
