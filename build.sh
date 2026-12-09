@@ -244,7 +244,29 @@ EOF
 		fi
 		rm -f $R/gcc-$m.repo
 	done
-	echo "gcc $vr is in no $MAJOR.x minor"
+	# A rebuild's repositories drop a gcc build once the next one is out
+	# (AlmaLinux 9.9 went from 11.5.0-15 to -16, 10.3 from 14.4.1-3 on),
+	# and the vault only keeps what a minor shipped at its end.  CentOS
+	# Stream, which these are rebuilt from, keeps every build.
+	echo "gcc $vr is in no $MAJOR.x minor; trying CentOS Stream $MAJOR"
+	cat > $R/gcc-stream.repo <<EOF
+[gcc-stream-AppStream]
+name=CentOS Stream $MAJOR AppStream (gcc)
+baseurl=https://mirror.stream.centos.org/$MAJOR-stream/AppStream/$ARCH/os/
+gpgcheck=1
+gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256
+[gcc-stream-BaseOS]
+name=CentOS Stream $MAJOR BaseOS (gcc)
+baseurl=https://mirror.stream.centos.org/$MAJOR-stream/BaseOS/$ARCH/os/
+gpgcheck=1
+gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256
+EOF
+	if dnf -y install --allowerasing $pkgs || dnf -y downgrade --allowerasing $pkgs; then
+		echo "gcc $vr taken from CentOS Stream $MAJOR: $(rpm -q gcc)" | tee -a "$OUT/compiler.txt"
+		return 0
+	fi
+	rm -f $R/gcc-stream.repo
+	echo "gcc $vr is in no $MAJOR.x minor nor CentOS Stream $MAJOR"
 	return 1
 }
 
