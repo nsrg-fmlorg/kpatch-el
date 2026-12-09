@@ -1,0 +1,72 @@
+diff --git a/arch/x86/kvm/x86.c b/arch/x86/kvm/x86.c
+--- a/arch/x86/kvm/x86.c
++++ b/arch/x86/kvm/x86.c
+@@ -13038,18 +13038,23 @@ void kvm_vcpu_reset(struct kvm_vcpu *vcpu, bool init_event)
+ 	kvm_x86_call(set_efer)(vcpu, 0);
+ 	kvm_x86_call(update_exception_bitmap)(vcpu);
+ 
++	if (old_cr0 & X86_CR0_PG)
++		kvm_make_request(KVM_REQ_TLB_FLUSH_GUEST, vcpu);
++
+ 	/*
+-	 * On the standard CR0/CR4/EFER modification paths, there are several
+-	 * complex conditions determining whether the MMU has to be reset and/or
+-	 * which PCIDs have to be flushed.  However, CR0.WP and the paging-related
+-	 * bits in CR4 and EFER are irrelevant if CR0.PG was '0'; and a reset+flush
+-	 * is needed anyway if CR0.PG was '1' (which can only happen for INIT, as
+-	 * CR0 will be '0' prior to RESET).  So we only need to check CR0.PG here.
++	 * Unconditionally reset the MMU, even though super strictly speaking,
++	 * a MMU reset is only necessary if and only one of the page role bits
++	 * is changing.  All of the CR0/CR4/EFER bits effectively get covered
++	 * by checking CR0.PG=1, as CR0.WP and the paging-related bits in CR4
++	 * and EFER are irrelevant if CR0.PG was '0'.  Subtly, if the vCPU was
++	 * in guest mode (L2) or SMM (although emulating INIT in SMM _should_
++	 * be impossible), an MMU reset is also necessary as "guest mode" and
++	 * "smm" are both encoded in the shadow page role.  As a result, the
++	 * only scenarios where an MMU reset is *not* needed is if the vCPU is
++	 * in Real Mode or Unpaged Protected Mode, and micro-optimizing those
++	 * paths are not worth the risk of running with a stale MMU context.
+ 	 */
+-	if (old_cr0 & X86_CR0_PG) {
+-		kvm_make_request(KVM_REQ_TLB_FLUSH_GUEST, vcpu);
+-		kvm_mmu_reset_context(vcpu);
+-	}
++	kvm_mmu_reset_context(vcpu);
+ 
+ 	/*
+ 	 * Intel's SDM states that all TLB entries are flushed on INIT.  AMD's
+diff --git a/drivers/vhost/vhost.c b/drivers/vhost/vhost.c
+--- a/drivers/vhost/vhost.c
++++ b/drivers/vhost/vhost.c
+@@ -2970,16 +2970,15 @@ int vhost_add_used_n(struct vhost_virtqueue *vq, struct vring_used_elem *heads,
+ {
+ 	int start, n, r;
+ 
+-	start = vq->last_used_idx & (vq->num - 1);
+-	n = vq->num - start;
+-	if (n < count) {
++	do {
++		start = vq->last_used_idx & (vq->num - 1);
++		n = min(vq->num - start, count);
+ 		r = __vhost_add_used_n(vq, heads, n);
+ 		if (r < 0)
+ 			return r;
+ 		heads += n;
+ 		count -= n;
+-	}
+-	r = __vhost_add_used_n(vq, heads, count);
++	} while (count);
+ 
+ 	/* Make sure buffer is written before we update index. */
+ 	smp_wmb();
+diff --git a/net/core/gro.c b/net/core/gro.c
+--- a/net/core/gro.c
++++ b/net/core/gro.c
+@@ -370,6 +370,7 @@ static void gro_list_prepare(const struct list_head *head,
+ 		}
+ 
+ 		diffs = (unsigned long)p->dev ^ (unsigned long)skb->dev;
++		diffs |= p->protocol != skb->protocol;
+ 		diffs |= p->vlan_all ^ skb->vlan_all;
+ 		diffs |= skb_metadata_differs(p, skb);
+ 		if (maclen == ETH_HLEN)

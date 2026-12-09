@@ -1,0 +1,92 @@
+diff --git a/arch/x86/kvm/lapic.c b/arch/x86/kvm/lapic.c
+--- a/arch/x86/kvm/lapic.c
++++ b/arch/x86/kvm/lapic.c
+@@ -46,6 +46,7 @@
+ #include "cpuid.h"
+ #include "hyperv.h"
+ #include "smm.h"
++#include <linux/livepatch_helpers.h>
+ 
+ #ifndef CONFIG_X86_64
+ #define mod_64(x, y) ((x) - (y) * div64_u64(x, y))
+@@ -3527,7 +3528,7 @@ int kvm_apic_accept_events(struct kvm_vcpu *vcpu)
+ 	u8 sipi_vector;
+ 	int r;
+ 
+-	if (!kvm_apic_has_pending_init_or_sipi(vcpu))
++	if (!(vcpu->arch.apic && vcpu->arch.apic->pending_events))
+ 		return 0;
+ 
+ 	if (is_guest_mode(vcpu)) {
+@@ -3546,13 +3547,15 @@ int kvm_apic_accept_events(struct kvm_vcpu *vcpu)
+ 	 * mode, SVM with GIF=0), while SIPIs are dropped if the CPU isn't in
+ 	 * wait-for-SIPI (WFS).
+ 	 */
+-	if (!kvm_apic_init_sipi_allowed(vcpu)) {
++	if ((is_smm(vcpu) ||
++	    KLP_STATIC_CALL(kvm_x86_apic_init_signal_blocked)(vcpu))) {
+ 		clear_bit(KVM_APIC_SIPI, &apic->pending_events);
+ 		return 0;
+ 	}
+ 
+ 	if (test_and_clear_bit(KVM_APIC_INIT, &apic->pending_events)) {
+ 		kvm_vcpu_reset(vcpu, true);
++		kvm_mmu_reset_context(vcpu);
+ 		if (kvm_vcpu_is_bsp(apic->vcpu))
+ 			kvm_set_mp_state(vcpu, KVM_MP_STATE_RUNNABLE);
+ 		else
+@@ -3563,7 +3566,7 @@ int kvm_apic_accept_events(struct kvm_vcpu *vcpu)
+ 			/* evaluate pending_events before reading the vector */
+ 			smp_rmb();
+ 			sipi_vector = apic->sipi_vector;
+-			kvm_x86_call(vcpu_deliver_sipi_vector)(vcpu,
++			KLP_STATIC_CALL(kvm_x86_vcpu_deliver_sipi_vector)(vcpu,
+ 							       sipi_vector);
+ 			kvm_set_mp_state(vcpu, KVM_MP_STATE_RUNNABLE);
+ 		}
+diff --git a/arch/x86/kvm/svm/svm.c b/arch/x86/kvm/svm/svm.c
+--- a/arch/x86/kvm/svm/svm.c
++++ b/arch/x86/kvm/svm/svm.c
+@@ -2115,6 +2115,7 @@ static int shutdown_interception(struct kvm_vcpu *vcpu)
+ 		if (is_smm(vcpu))
+ 			kvm_smm_changed(vcpu, false);
+ #endif
++		vcpu->arch.cr0 |= X86_CR0_PG;
+ 		kvm_vcpu_reset(vcpu, true);
+ 	}
+ 
+diff --git a/drivers/vhost/vhost.c b/drivers/vhost/vhost.c
+--- a/drivers/vhost/vhost.c
++++ b/drivers/vhost/vhost.c
+@@ -2970,16 +2970,15 @@ int vhost_add_used_n(struct vhost_virtqueue *vq, struct vring_used_elem *heads,
+ {
+ 	int start, n, r;
+ 
+-	start = vq->last_used_idx & (vq->num - 1);
+-	n = vq->num - start;
+-	if (n < count) {
++	do {
++		start = vq->last_used_idx & (vq->num - 1);
++		n = min(vq->num - start, count);
+ 		r = __vhost_add_used_n(vq, heads, n);
+ 		if (r < 0)
+ 			return r;
+ 		heads += n;
+ 		count -= n;
+-	}
+-	r = __vhost_add_used_n(vq, heads, count);
++	} while (count);
+ 
+ 	/* Make sure buffer is written before we update index. */
+ 	smp_wmb();
+diff --git a/net/core/gro.c b/net/core/gro.c
+--- a/net/core/gro.c
++++ b/net/core/gro.c
+@@ -370,6 +370,7 @@ static void gro_list_prepare(const struct list_head *head,
+ 		}
+ 
+ 		diffs = (unsigned long)p->dev ^ (unsigned long)skb->dev;
++		diffs |= p->protocol != skb->protocol;
+ 		diffs |= p->vlan_all ^ skb->vlan_all;
+ 		diffs |= skb_metadata_differs(p, skb);
+ 		if (maclen == ETH_HLEN)

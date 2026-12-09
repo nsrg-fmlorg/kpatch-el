@@ -56,3 +56,38 @@ diff --git a/arch/x86/kvm/svm/svm.c b/arch/x86/kvm/svm/svm.c
  	}
  
  	kvm_run->exit_reason = KVM_EXIT_SHUTDOWN;
+diff --git a/drivers/vhost/vhost.c b/drivers/vhost/vhost.c
+--- a/drivers/vhost/vhost.c
++++ b/drivers/vhost/vhost.c
+@@ -2480,16 +2480,15 @@ int vhost_add_used_n(struct vhost_virtqueue *vq, struct vring_used_elem *heads,
+ {
+ 	int start, n, r;
+ 
+-	start = vq->last_used_idx & (vq->num - 1);
+-	n = vq->num - start;
+-	if (n < count) {
++	do {
++		start = vq->last_used_idx & (vq->num - 1);
++		n = min(vq->num - start, count);
+ 		r = __vhost_add_used_n(vq, heads, n);
+ 		if (r < 0)
+ 			return r;
+ 		heads += n;
+ 		count -= n;
+-	}
+-	r = __vhost_add_used_n(vq, heads, count);
++	} while (count);
+ 
+ 	/* Make sure buffer is written before we update index. */
+ 	smp_wmb();
+diff --git a/net/core/gro.c b/net/core/gro.c
+--- a/net/core/gro.c
++++ b/net/core/gro.c
+@@ -355,6 +355,7 @@ static void gro_list_prepare(const struct list_head *head,
+ 		}
+ 
+ 		diffs = (unsigned long)p->dev ^ (unsigned long)skb->dev;
++		diffs |= p->protocol != skb->protocol;
+ 		diffs |= skb_vlan_tag_present(p) ^ skb_vlan_tag_present(skb);
+ 		if (skb_vlan_tag_present(p))
+ 			diffs |= skb_vlan_tag_get(p) ^ skb_vlan_tag_get(skb);
