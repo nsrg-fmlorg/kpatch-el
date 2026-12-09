@@ -187,6 +187,14 @@ if has vhost; then
 		bad "vhost_add_used_n not in the livepatch"
 	fi
 fi
+# CVE-2026-143205: gue_gro_receive() in fou, not loaded here either.
+if has gue; then
+	if compgen -G "/sys/kernel/livepatch/$name/fou/gue_gro_receive*" >/dev/null; then
+		echo "function fou/gue_gro_receive: in the livepatch"
+	else
+		bad "gue_gro_receive not in the livepatch"
+	fi
+fi
 # CVE-2022-3344 and CVE-2026-99312: the vCPU reset in kvm.
 if ! has kvm; then
 	echo "note: no KVM fix in this kernel's module"

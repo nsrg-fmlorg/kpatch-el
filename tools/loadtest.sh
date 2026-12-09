@@ -166,6 +166,7 @@ grep -q '^+++ b/net/ipv4/syncookies.c' "$D" && has="$has syncookies"
 grep -q '^+++ b/net/ipv4/tcp_input.c' "$D" && has="$has fastopen"
 grep -q '^+.*diffs |= p->protocol != skb->protocol;' "$D" && has="$has gro"
 grep -q '^+++ b/drivers/vhost/vhost.c' "$D" && has="$has vhost"
+grep -qE '^\+\+\+ b/net/ipv4/fou(_core)?\.c' "$D" && has="$has gue"
 kvmfns= svmfns=
 # The KVM part differs between the two forms of the port; take it from the
 # one that was built.

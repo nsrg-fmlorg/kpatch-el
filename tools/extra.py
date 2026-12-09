@@ -1,5 +1,5 @@
 """Apply the fixes of CVE-2026-99288, CVE-2022-3344, CVE-2026-99312,
-CVE-2026-143201 and CVE-2026-143467.
+CVE-2026-143201, CVE-2026-143205 and CVE-2026-143467.
 
 usage: extra.py [--kpatch | --klp [--lent]] <tree> [<kpatch tree>]
 
@@ -12,8 +12,8 @@ for 8 and 9, the first with --klp, for 10 (--lent: 10.0 and 10.1).  Prints one l
 "<part>=<form>" for each part, and exits 1 when a part has no form, 2 when
 it has several; nothing is written then.
 
-The last two are one-line changes whose context differs between 8, 9 and
-10, so they are made in place (vhost, gro) rather than from a form.
+The last three are small changes whose context differs between 8, 9 and
+10, so they are made in place (vhost, gro, gue) rather than from a form.
 """
 import glob
 import os
@@ -97,6 +97,28 @@ GRO_FILE = next((f for f in ('net/core/gro.c', 'net/core/dev.c')
                  if 'static void gro_list_prepare(' in text(f)), None)
 GRO_OLD = '\t\tdiffs = (unsigned long)p->dev ^ (unsigned long)skb->dev;\n'
 GRO_NEW = GRO_OLD + '\t\tdiffs |= p->protocol != skb->protocol;\n'
+# CVE-2026-143205 (upstream c59f004734a2): for GUE direct IP encapsulation
+# gue_gro_receive() does not compare the IP version of held packets.  In
+# net/ipv4/fou_core.c from 6.4 on, net/ipv4/fou.c before.  EL8 does not
+# build fou (CONFIG_NET_FOU is off), so 4.18 is left alone.
+GUE_FILE = next((f for f in ('net/ipv4/fou_core.c', 'net/ipv4/fou.c')
+                 if 'static struct sk_buff *gue_gro_receive(' in text(f)), None)
+GUE_OLD = '\t\tdefault:\n\t\t\tgoto out;\n\t\t}\n\t\tgoto next_proto;\n'
+GUE_NEW = ('\t\tdefault:\n\t\t\tgoto out;\n\t\t}\n'
+           '\n'
+           '\t\t/* Match the encapsulation format and IP version. */\n'
+           '\t\tlist_for_each_entry(p, head, list) {\n'
+           '\t\t\tconst struct iphdr *iph2;\n'
+           '\n'
+           '\t\t\tif (!NAPI_GRO_CB(p)->same_flow)\n'
+           '\t\t\t\tcontinue;\n'
+           '\n'
+           '\t\t\tiph2 = (const struct iphdr *)(p->data + off);\n'
+           '\t\t\tif (iph2->version != ((struct iphdr *)guehdr)->version)\n'
+           '\t\t\t\tNAPI_GRO_CB(p)->same_flow = 0;\n'
+           '\t\t}\n'
+           '\t\tgoto next_proto;\n')
+EL8 = re.search(r'^VERSION = 4$', text('Makefile'), re.M) is not None
 
 
 def patch(tree, diff, *extra):
@@ -141,6 +163,16 @@ elif g.count(GRO_OLD) == 1:
 else:
     rc = max(rc, 1)
     res.append('gro=NONE')
+u = text(GUE_FILE) if GUE_FILE else ''
+if EL8:
+    res.append('gue=off')
+elif 'Match the encapsulation format and IP version.' in u:
+    res.append('gue=fixed')
+elif u.count(GUE_OLD) == 1:
+    res.append('gue=edit')
+else:
+    rc = max(rc, 1)
+    res.append('gue=NONE')
 print(' '.join(res))
 if rc:
     sys.exit(rc)
@@ -233,6 +265,8 @@ for n, t in enumerate(trees):
         edit(t, VHOST_FILE, vhost)
     if 'gro=edit' in res:
         edit(t, GRO_FILE, lambda s: s.replace(GRO_OLD, GRO_NEW))
+    if 'gue=edit' in res:
+        edit(t, GUE_FILE, lambda s: s.replace(GUE_OLD, GUE_NEW))
     callers = kvm_todo and n == {'--kpatch': 1, '--klp': 0}.get(mode)
     if callers:
         x86 = open(f'{t}/arch/x86/kvm/x86.c', errors='surrogateescape').read()

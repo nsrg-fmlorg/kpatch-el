@@ -187,7 +187,7 @@ dnf -y builddep "/w/kernel-$NVR.src.rpm" --allowerasing --enablerepo=vault-devel
 	tee /w/builddep.log || true
 grep -E '^No matching package|^No match for' /w/builddep.log > "$OUT/builddep-missing.txt" || true
 
-# r2: the set of fixes in patches/ (r1 without CVE-2026-143201 and -143467).  A host replaces one module with the
+# r2: the set of fixes in patches/ (r1 without CVE-2026-143201, -143205 and -143467).  A host replaces one module with the
 # next, and a loaded module's name cannot be loaded again, so the
 # revision goes up whenever a fix is added.
 NAME=livepatch_el_r2_${NVR//[.-]/_}
