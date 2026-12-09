@@ -70,6 +70,28 @@ diff --git a/net/core/gro.c b/net/core/gro.c
  		diffs |= skb_vlan_tag_present(p) ^ skb_vlan_tag_present(skb);
  		if (skb_vlan_tag_present(p))
  			diffs |= skb_vlan_tag_get(p) ^ skb_vlan_tag_get(skb);
+diff --git a/net/ipv4/fou_core.c b/net/ipv4/fou_core.c
+--- a/net/ipv4/fou_core.c
++++ b/net/ipv4/fou_core.c
+@@ -369,6 +369,18 @@ static struct sk_buff *gue_gro_receive(struct sock *sk,
+ 		default:
+ 			goto out;
+ 		}
++
++		/* Match the encapsulation format and IP version. */
++		list_for_each_entry(p, head, list) {
++			const struct iphdr *iph2;
++
++			if (!NAPI_GRO_CB(p)->same_flow)
++				continue;
++
++			iph2 = (const struct iphdr *)(p->data + off);
++			if (iph2->version != ((struct iphdr *)guehdr)->version)
++				NAPI_GRO_CB(p)->same_flow = 0;
++		}
+ 		goto next_proto;
+ 	default:
+ 		goto out;
 diff --git a/net/ipv4/inet_connection_sock.c b/net/ipv4/inet_connection_sock.c
 --- a/net/ipv4/inet_connection_sock.c
 +++ b/net/ipv4/inet_connection_sock.c

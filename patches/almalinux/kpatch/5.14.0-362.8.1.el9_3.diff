@@ -149,6 +149,28 @@ diff --git a/net/ipv4/af_inet.c b/net/ipv4/af_inet.c
  	dst_release(rcu_dereference_protected(sk->sk_dst_cache, 1));
  	dst_release(rcu_dereference_protected(sk->sk_rx_dst, 1));
  	sk_refcnt_debug_dec(sk);
+diff --git a/net/ipv4/fou.c b/net/ipv4/fou.c
+--- a/net/ipv4/fou.c
++++ b/net/ipv4/fou.c
+@@ -351,6 +351,18 @@ static struct sk_buff *gue_gro_receive(struct sock *sk,
+ 		default:
+ 			goto out;
+ 		}
++
++		/* Match the encapsulation format and IP version. */
++		list_for_each_entry(p, head, list) {
++			const struct iphdr *iph2;
++
++			if (!NAPI_GRO_CB(p)->same_flow)
++				continue;
++
++			iph2 = (const struct iphdr *)(p->data + off);
++			if (iph2->version != ((struct iphdr *)guehdr)->version)
++				NAPI_GRO_CB(p)->same_flow = 0;
++		}
+ 		goto next_proto;
+ 	default:
+ 		goto out;
 diff --git a/net/ipv4/inet_connection_sock.c b/net/ipv4/inet_connection_sock.c
 --- a/net/ipv4/inet_connection_sock.c
 +++ b/net/ipv4/inet_connection_sock.c
