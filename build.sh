@@ -244,30 +244,63 @@ EOF
 		fi
 		rm -f $R/gcc-$m.repo
 	done
-	# A rebuild's repositories drop a gcc build once the next one is out
-	# (AlmaLinux 9.9 went from 11.5.0-15 to -16, 10.3 from 14.4.1-3 on),
-	# and the vault only keeps what a minor shipped at its end.  CentOS
-	# Stream, which these are rebuilt from, keeps every build.
-	echo "gcc $vr is in no $MAJOR.x minor; trying CentOS Stream $MAJOR"
-	cat > $R/gcc-stream.repo <<EOF
-[gcc-stream-AppStream]
-name=CentOS Stream $MAJOR AppStream (gcc)
-baseurl=https://mirror.stream.centos.org/$MAJOR-stream/AppStream/$ARCH/os/
+	# AlmaLinux drops a gcc build from a minor's repositories once the next
+	# one is out, and the vault keeps only what a minor shipped at its end:
+	# 9.9's kernels record 11.5.0-15, which 9.9 replaced with -16 and -17.
+	# Its build system keeps every released build as a repository of its
+	# own, signed like the rest.  10.3's 14.4.1-3 was released only for
+	# Kitten 10 there.
+	if [ "$DISTRO" = almalinux ]; then
+		local b
+		for b in $(alma_gcc_builds "$vr"); do
+			echo "trying gcc $vr from build.almalinux.org build ${b#*:}"
+			cat > $R/gcc-build.repo <<EOF
+[gcc-build]
+name=build.almalinux.org ${b#*:} (gcc)
+baseurl=https://build.almalinux.org/pulp/content/builds/${b%%:*}-$ARCH-${b#*:}-br/
 gpgcheck=1
-gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256
-[gcc-stream-BaseOS]
-name=CentOS Stream $MAJOR BaseOS (gcc)
-baseurl=https://mirror.stream.centos.org/$MAJOR-stream/BaseOS/$ARCH/os/
-gpgcheck=1
-gpgkey=https://www.centos.org/keys/RPM-GPG-KEY-CentOS-Official-SHA256
+gpgkey=https://repo.almalinux.org/almalinux/RPM-GPG-KEY-AlmaLinux-$MAJOR
 EOF
-	if dnf -y install --allowerasing $pkgs || dnf -y downgrade --allowerasing $pkgs; then
-		echo "gcc $vr taken from CentOS Stream $MAJOR: $(rpm -q gcc)" | tee -a "$OUT/compiler.txt"
-		return 0
+			if dnf -y install --allowerasing $pkgs || dnf -y downgrade --allowerasing $pkgs; then
+				echo "gcc $vr taken from build.almalinux.org build ${b#*:}: $(rpm -q gcc)" | tee -a "$OUT/compiler.txt"
+				return 0
+			fi
+			rm -f $R/gcc-build.repo
+		done
 	fi
-	rm -f $R/gcc-stream.repo
-	echo "gcc $vr is in no $MAJOR.x minor nor CentOS Stream $MAJOR"
+	echo "gcc $vr is in no $MAJOR.x minor"
 	return 1
+}
+
+# alma_gcc_builds <version-release>: the released builds of that gcc on
+# build.almalinux.org, as <platform>:<id>, the AlmaLinux-$MAJOR ones first.
+alma_gcc_builds() {
+	local ver=${1%%-*} rel=${1#*-} n
+	for n in 1 2 3; do
+		curl -sf --retry 5 "https://build.almalinux.org/api/v1/builds/?pageNumber=$n&rpm_name=gcc&rpm_version=$ver" || break
+		echo
+	done | python3 -I -c '
+import json, sys
+major, rel = sys.argv[1], sys.argv[2]
+out = []
+for line in sys.stdin:
+    if not line.strip():
+        continue
+    for b in json.loads(line).get("builds", []):
+        if not b.get("released"):
+            continue
+        for t in b["tasks"]:
+            if t["arch"] != "x86_64":
+                continue
+            plat = t["platform"]["name"]
+            if not plat.endswith("-" + major):
+                continue
+            src = [a["name"] for a in t["artifacts"] if a["name"].startswith("gcc-") and a["name"].endswith(".src.rpm")]
+            if any(s.split("-")[2].startswith(rel + ".el") for s in src):
+                out.append((plat != "AlmaLinux-" + major, plat + ":" + str(b["id"])))
+for _, x in sorted(set(out)):
+    print(x)
+' "$MAJOR" "$rel"
 }
 
 # ccache, when the workflow provides a cache directory (.ccache in the
