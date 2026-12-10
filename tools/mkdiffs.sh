@@ -112,6 +112,10 @@ while read -r srpm; do
 		mkdir -p "$work/a/$(dirname "$f")"
 		cp "$work/t/$f" "$work/a/$f"
 	done
+	# The SRPM's config says whether an optional part is built at all: RHEL
+	# 9 enabled FOU only from 5.14.0-611.36.1 (tools/extra.py).
+	rm -f "$work/kconfig"
+	cp "$work/s/kernel-x86_64-rhel.config" "$work/kconfig" 2>/dev/null || true
 	rm -rf "$work/s" "$work/t"
 
 	fixed98432=
@@ -178,7 +182,7 @@ while read -r srpm; do
 		continue
 	fi
 	# The other CVEs go on top, in both trees (tools/extra.py).
-	if ! extra=$(python3 -I "$HERE/extra.py" $mode "$work/b" "$work/k" 2>&1); then
+	if ! extra=$(KCONFIG="$work/kconfig" python3 -I "$HERE/extra.py" $mode "$work/b" "$work/k" 2>&1); then
 		echo "$nvr $snvr EXTRA-FAILED 99999=$match 98432=${fixed98432:+already} $(printf '%s' "$extra" | tail -1)" >> "$RES"
 		mkdir -p "$OUT/src-$nvr"
 		(cd "$work/a" && cp --parents net/ipv4/inet_hashtables.c net/ipv6/inet6_hashtables.c \

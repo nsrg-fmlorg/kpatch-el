@@ -119,6 +119,15 @@ GUE_NEW = ('\t\tdefault:\n\t\t\tgoto out;\n\t\t}\n'
            '\t\t}\n'
            '\t\tgoto next_proto;\n')
 EL8 = re.search(r'^VERSION = 4$', text('Makefile'), re.M) is not None
+# Whether the kernel builds FOU at all.  8 never does; 9 left it off
+# until 5.14.0-611.36.1, and a change to a file that is not built is
+# silently not in the module.  mkdiffs.sh passes the SRPM's config.
+try:
+    KCONFIG = open(os.environ['KCONFIG']).read()
+except (KeyError, FileNotFoundError):
+    KCONFIG = None
+FOU = (not EL8 if KCONFIG is None
+       else re.search(r'^CONFIG_NET_FOU=[my]$', KCONFIG, re.M) is not None)
 
 
 def patch(tree, diff, *extra):
@@ -164,7 +173,7 @@ else:
     rc = max(rc, 1)
     res.append('gro=NONE')
 u = text(GUE_FILE) if GUE_FILE else ''
-if EL8:
+if not FOU:
     res.append('gue=off')
 elif 'Match the encapsulation format and IP version.' in u:
     res.append('gue=fixed')
