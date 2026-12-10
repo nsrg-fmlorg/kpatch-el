@@ -20,7 +20,7 @@ once it passes.
 | CVE-2022-3344 | KVM nested SVM: a vCPU reset while L2 is active, host crash | 917401f26a6a, 16ae56d7e052, f9697df25143, ed129ec9057f |
 | CVE-2026-99312 | KVM: stale MMU context after INIT while L2 is active | c7c288d178cb |
 | CVE-2026-143201 | GRO merges packets of different protocols on devices without a link layer header (ipgre), a write into skb_shared_info | 511582022bfd |
-| CVE-2026-143205 | GUE direct IP encapsulation: GRO does not compare the IP version of held packets; 9 and 10 (8 does not build fou) | c59f004734a2 |
+| CVE-2026-143205 | GUE direct IP encapsulation: GRO does not compare the IP version of held packets; kernels that build fou: 9 from 5.14.0-611.36.1, 10.1 from 6.12.0-124.40.1, 10.2 and later | c59f004734a2 |
 | CVE-2026-143467 | vhost: a completion batch runs past the end of a small used ring, a host out-of-bounds write from a guest | 5570a998b884 |
 
 The two KVM fixes matter on AMD hosts with nested virtualization enabled
