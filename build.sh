@@ -395,10 +395,20 @@ build_kpatch() {
 # turned from the section into the symbol, so vhost_add_used_n()'s two
 # pr_debug() sites went through; these make it look afterwards, and drop
 # a pr_debug() with a warning as it drops a tracepoint.  10.3 has them.
+#
+# objtool-module-names.diff is 165affd6f095, 8668bf91e050 and
+# 07f14d6af9d7.  A reference to another module's export was put in a
+# section named after that module as Module.symvers spells it,
+# .klp.rela.arch/x86/kvm/kvm..text, which the kernel matches against no
+# object and never applies: kvm_apic_accept_events() called
+# kvm_vcpu_reset() through a displacement of zero.  The section is now
+# named after the object being patched.  No 10.x has these.
 klp_fixes() {
 	local c=$1/tools/objtool/klp-diff.c
 	grep -q 'disabling unsupported pr_debug' "$c" ||
 		patch -d "$1" -p1 -f -s --no-backup-if-mismatch < /w/tools/klp-fixes/objtool-static-keys.diff
+	grep -q 'normalize_modname' "$c" ||
+		patch -d "$1" -p1 -f -s --no-backup-if-mismatch < /w/tools/klp-fixes/objtool-module-names.diff
 }
 
 build_klp() {

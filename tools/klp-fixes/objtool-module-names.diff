@@ -1,0 +1,226 @@
+--- a/tools/objtool/include/objtool/klp.h
++++ b/tools/objtool/include/objtool/klp.h
+@@ -14,11 +14,15 @@
+ #define KLP_FUNCS_SEC	"__klp_funcs"
+ 
+ /*
+- * __klp_relocs is an intermediate section which are created by klp diff and
+- * converted into KLP symbols/relas by "objtool klp post-link".  This is needed
+- * to work around the linker, which doesn't preserve SHN_LIVEPATCH or
++ * __klp_relocs.<objname> are intermediate sections which are created by klp
++ * diff and converted into KLP symbols/relas by "objtool klp post-link".  This
++ * is needed to work around the linker, which doesn't preserve SHN_LIVEPATCH or
+  * SHF_RELA_LIVEPATCH, nor does it support having two RELA sections for a
+  * single PROGBITS section.
++ *
++ * "objname" is the name of the object being patched ("vmlinux" or a module
++ * name).  post-link uses it to name the resulting
++ * .klp.rela.objname.section_name sections.
+  */
+ #define KLP_RELOCS_SEC	"__klp_relocs"
+ #define KLP_STRINGS_SEC	".rodata.klp.str1.1"
+--- a/tools/objtool/klp-diff.c
++++ b/tools/objtool/klp-diff.c
+@@ -82,6 +82,35 @@
+ 	return new;
+ }
+ 
++/*
++ * Convert a build-tree object path to a runtime module name: strip
++ * directory components, replace '-' with '_', and remove file
++ * extensions.  Examples:
++ *
++ *   "arch/x86/kvm/kvm" -> "kvm"
++ *   "arch/x86/kvm/kvm-intel" -> "kvm_intel".
++ *
++ * Used by read_exports() to normalize Module.symvers entries and by
++ * __find_modname() as a fallback when .modinfo lacks a "name=" tag.
++ */
++static char *normalize_modname(char *name)
++{
++	char *slash = strrchr(name, '/');
++
++	if (slash)
++		name = slash + 1;
++
++	for (char *c = name; *c; c++) {
++		if (*c == '-')
++			*c = '_';
++		else if (*c == '.') {
++			*c = '\0';
++			break;
++		}
++	}
++	return name;
++}
++
+ static int read_exports(void)
+ {
+ 	const char *symvers = "Module.symvers";
+@@ -148,6 +177,9 @@
+ 			ERROR_GLIBC("strdup");
+ 			return -1;
+ 		}
++
++		if (strcmp(export->mod, "vmlinux"))
++			export->mod = normalize_modname(export->mod);
+ 
+ 		export->sym = strdup(sym);
+ 		if (!export->sym) {
+@@ -760,18 +792,7 @@
+ 		return NULL;
+ 	}
+ 
+-	for (char *c = name; *c; c++) {
+-		if (*c == '/')
+-			name = c + 1;
+-		else if (*c == '-')
+-			*c = '_';
+-		else if (*c == '.') {
+-			*c = '\0';
+-			break;
+-		}
+-	}
+-
+-	return name;
++	return normalize_modname(name);
+ }
+ 
+ /* Get the object's module name as defined by the kernel (and klp_object) */
+@@ -972,8 +993,8 @@
+ 	}
+ 
+ 	/*
+-	 * Create the __klp_relocs entry.  This will be converted to an actual
+-	 * KLP rela by "objtool klp post-link".
++	 * Create the __klp_relocs.<objname> entry.  This will be converted to
++	 * an actual KLP rela by "objtool klp post-link".
+ 	 *
+ 	 * This intermediate step is necessary to prevent corruption by the
+ 	 * linker, which doesn't know how to properly handle two rela sections
+@@ -981,7 +1002,18 @@
+ 	 */
+ 
+ 	if (!klp_relocs) {
+-		klp_relocs = elf_create_section(e->out, KLP_RELOCS_SEC, 0,
++		const char *objname = find_modname(e);
++		char sec_name[SEC_NAME_LEN];
++
++		if (!objname)
++			return -1;
++
++		/* section format: __klp_relocs.objname */
++		if (snprintf_check(sec_name, SEC_NAME_LEN,
++				   KLP_RELOCS_SEC ".%s", objname))
++			return -1;
++
++		klp_relocs = elf_create_section(e->out, sec_name, 0,
+ 						0, SHT_PROGBITS, 8, SHF_ALLOC);
+ 		if (!klp_relocs)
+ 			return -1;
+--- a/tools/objtool/klp-post-link.c
++++ b/tools/objtool/klp-post-link.c
+@@ -19,27 +19,18 @@
+ #include <objtool/util.h>
+ #include <linux/livepatch_external.h>
+ 
+-static int fix_klp_relocs(struct elf *elf)
++static int fix_klp_reloc_sec(struct elf *elf, struct section *symtab,
++			     struct section *klp_relocs)
+ {
+-	struct section *symtab, *klp_relocs;
++	/* section format: __klp_relocs.sec_objname */
++	const char *sec_objname = klp_relocs->name + strlen(KLP_RELOCS_SEC ".");
+ 
+-	klp_relocs = find_section_by_name(elf, KLP_RELOCS_SEC);
+-	if (!klp_relocs)
+-		return 0;
+-
+-	symtab = find_section_by_name(elf, ".symtab");
+-	if (!symtab) {
+-		ERROR("missing .symtab");
+-		return -1;
+-	}
+-
+ 	for (int i = 0; i < sec_size(klp_relocs) / sizeof(struct klp_reloc); i++) {
+ 		struct klp_reloc *klp_reloc;
+ 		unsigned long klp_reloc_off;
+ 		struct section *sec, *tmp, *klp_rsec;
+ 		unsigned long offset;
+ 		struct reloc *reloc;
+-		char sym_modname[64];
+ 		char rsec_name[SEC_NAME_LEN];
+ 		u64 addend;
+ 		struct symbol *sym, *klp_sym;
+@@ -55,7 +46,7 @@
+ 		reloc = find_reloc_by_dest(elf, klp_relocs,
+ 					   klp_reloc_off + offsetof(struct klp_reloc, offset));
+ 		if (!reloc) {
+-			ERROR("malformed " KLP_RELOCS_SEC " section");
++			ERROR("malformed %s section", klp_relocs->name);
+ 			return -1;
+ 		}
+ 
+@@ -66,17 +57,13 @@
+ 		reloc = find_reloc_by_dest(elf, klp_relocs,
+ 					   klp_reloc_off + offsetof(struct klp_reloc, sym));
+ 		if (!reloc) {
+-			ERROR("malformed " KLP_RELOCS_SEC " section");
++			ERROR("malformed %s section", klp_relocs->name);
+ 			return -1;
+ 		}
+ 
+ 		klp_sym = reloc->sym;
+ 		addend = reloc_addend(reloc);
+ 
+-		/* symbol format: .klp.sym.modname.sym_name,sympos */
+-		if (sscanf(klp_sym->name + strlen(KLP_SYM_PREFIX), "%55[^.]", sym_modname) != 1)
+-			ERROR("can't find modname in klp symbol '%s'", klp_sym->name);
+-
+ 		/*
+ 		 * Create the KLP rela:
+ 		 */
+@@ -84,7 +71,7 @@
+ 		/* section format: .klp.rela.sec_objname.section_name */
+ 		if (snprintf_check(rsec_name, SEC_NAME_LEN,
+ 				   KLP_RELOC_SEC_PREFIX "%s.%s",
+-				   sym_modname, sec->name))
++				   sec_objname, sec->name))
+ 			return -1;
+ 
+ 		klp_rsec = find_section_by_name(elf, rsec_name);
+@@ -134,10 +121,32 @@
+ 	return 0;
+ }
+ 
++static int fix_klp_relocs(struct elf *elf)
++{
++	struct section *symtab, *sec;
++
++	symtab = find_section_by_name(elf, ".symtab");
++	if (!symtab) {
++		ERROR("missing .symtab");
++		return -1;
++	}
++
++	for_each_sec(elf, sec) {
++		if (strncmp(sec->name, KLP_RELOCS_SEC ".",
++			    strlen(KLP_RELOCS_SEC ".")))
++			continue;
++
++		if (fix_klp_reloc_sec(elf, symtab, sec))
++			return -1;
++	}
++
++	return 0;
++}
++
+ /*
+  * This runs on the livepatch module after all other linking has been done.  It
+- * converts the intermediate __klp_relocs section into proper KLP relocs to be
+- * processed by livepatch.  This needs to run last to avoid linker wreckage.
++ * converts the intermediate __klp_relocs.* sections into proper KLP relocs to
++ * be processed by livepatch.  This needs to run last to avoid linker wreckage.
+  * Linkers don't tend to handle the "two rela sections for a single base
+  * section" case very well, nor do they appreciate SHN_LIVEPATCH.
+  */
