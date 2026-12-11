@@ -87,6 +87,10 @@ upstream の hunk がそのまま当たります。それより前の EL8 のカ
   05311ce954ae は入れていません。kpatch-build は、モジュールにある
   tracepoint を、差し替える関数から黙って取り除きます。AMD のホストで
   `kvm_exit` と `kvm_nested_vmexit` が出なくなるためです。
+- 10 では、差し替えた `vhost_add_used_n()` の二つの `pr_debug()` を
+  有効にできません。その切り替えは `vhost` モジュールの中にあり、klp-build は
+  キーがモジュールにある static branch を外します (ビルドのログに出ます)。
+  8 と 9 の kpatch-build は、差し替えた側に切り替えを別に持たせます。
 - CVE-2022-3344 の直しは `kvm_x86_nested_ops` の `leave_nested` を呼びます。
   8.3〜8.6 と 9.0 にはこのメンバーが無く、livepatch では足せないため、
   **KVM の直しは入りません**。`kvm_amd` を `nested=0` で読み込んでください。
@@ -135,6 +139,7 @@ VM で起動します (`tools/loadtest.sh`)。VM の中で
 | `tools/extra.py`、`tools/extra/` | 残りの三つの CVE の直しを、カーネルに合う形で当てる |
 | `tools/kpatchify.py` | 移植を kpatch-build に渡す形にする |
 | `tools/klp-overlay.sh`、`tools/klp-overlay-lds.py`、`tools/klp-overlay/` | 10.2 の klp-build を 10.0 と 10.1 に貸す |
+| `tools/klp-fixes/` | 10 のカーネルに無い、klp-build の objtool への upstream の直し |
 | `tools/klpsymcheck.py` | klp-build のモジュールのシンボルを、配布されたカーネルと突き合わせる |
 | `tools/loadtest.sh`、`tools/loadtest-guest.sh`、`tools/loadtest-bootprep.sh`、`tools/loadtest-bootinfo.sh` | 配布されたカーネルを VM で起動し、モジュールを当て、確かめ、外す |
 | `tools/csum-probe.sh`、`tools/csum-inject.py` | CVE-2026-99999 を当てる前と後で調べる |

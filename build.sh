@@ -382,6 +382,25 @@ build_kpatch() {
 	return $rc
 }
 
+# klp_fixes <tree>: upstream fixes to klp-build's objtool that <tree>
+# lacks (tools/klp-fixes/), applied before objtool is built.
+#
+# objtool-static-keys.diff is f9fb44b0ecef, e476bb277cf9 and 11c2adcd1fa2.
+# A static branch whose key is in a module cannot be carried over: its
+# relocation waits for that module, the patch module's jump table is
+# sorted and walked before that, and the walk takes the unrelocated key
+# field for a key of the patch module itself and writes through it, over
+# a neighbouring entry or past the end of the table.  10.2's objtool
+# means to refuse such an entry but looks before the reference has been
+# turned from the section into the symbol, so vhost_add_used_n()'s two
+# pr_debug() sites went through; these make it look afterwards, and drop
+# a pr_debug() with a warning as it drops a tracepoint.  10.3 has them.
+klp_fixes() {
+	local c=$1/tools/objtool/klp-diff.c
+	grep -q 'disabling unsupported pr_debug' "$c" ||
+		patch -d "$1" -p1 -f -s --no-backup-if-mismatch < /w/tools/klp-fixes/objtool-static-keys.diff
+}
+
 build_klp() {
 	# The config the kernel was actually built with, from kernel-devel.
 	# The .config files in the SRPM lack CONFIG_KLP_BUILD; the built one
@@ -422,11 +441,14 @@ build_klp() {
 		rpm2cpio /w/donor.src.rpm | (cd /w/donor && cpio -id 'linux-*.tar.xz')
 		tar -xJf /w/donor/linux-*.tar.xz -C /w/donor --strip-components=1
 		rm -f /w/donor.src.rpm /w/donor/linux-*.tar.xz
+		klp_fixes /w/donor
 		# 10.2's objtool misreads 10.0's objects; see
 		# tools/klp-overlay/objtool-split.
 		local split=
 		[ "$MINOR" = 10.0 ] && split=--split-objtool
 		/w/tools/klp-overlay.sh "$src" /w/donor $split | tee -a "$OUT/compiler.txt"
+	else
+		klp_fixes "$src"
 	fi
 	# Make the tree report the running kernel's release, so the module's
 	# vermagic matches it.

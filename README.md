@@ -86,6 +86,11 @@ fixes, the one form in `tools/extra/` that applies without fuzz:
   from `svm_handle_exit()`, is left out: kpatch-build silently removes a
   tracepoint that lives in a module from a function it replaces, and
   `kvm_exit` and `kvm_nested_vmexit` would go away on AMD hosts.
+- On 10 the two `pr_debug()` messages in the replaced
+  `vhost_add_used_n()` cannot be turned on. Their switches belong to the
+  `vhost` module, and klp-build leaves out a static branch whose key is
+  in a module (it says so in the build log); kpatch-build on 8 and 9
+  gives the copy switches of its own.
 - CVE-2022-3344's fix calls the `leave_nested` member of
   `kvm_x86_nested_ops`. 8.3 to 8.6 and 9.0 have no such member and a
   livepatch cannot add one, so **they get no KVM fix**: load `kvm_amd`
@@ -136,6 +141,7 @@ one over it with `scripts/livepatch.sh`, and checks that:
 | `tools/extra.py`, `tools/extra/` | Applies the fixes of the other three CVEs, in the form that fits the kernel |
 | `tools/kpatchify.py` | Turns a port into the form fed to kpatch-build |
 | `tools/klp-overlay.sh`, `tools/klp-overlay-lds.py`, `tools/klp-overlay/` | Lends 10.2's klp-build to 10.0 and 10.1 |
+| `tools/klp-fixes/` | Upstream fixes to klp-build's objtool that the kernels of 10 lack |
 | `tools/klpsymcheck.py` | Checks a klp-build module's symbols against the shipped kernel |
 | `tools/loadtest.sh`, `tools/loadtest-guest.sh`, `tools/loadtest-bootprep.sh`, `tools/loadtest-bootinfo.sh` | Boots the shipped kernel in a VM and applies, checks and removes the module |
 | `tools/csum-probe.sh`, `tools/csum-inject.py` | Probes CVE-2026-99999 before and after |
