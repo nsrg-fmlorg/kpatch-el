@@ -496,7 +496,8 @@ build_klp() {
 		# kernel; klp-build only saw its own rebuild of it.
 		local p
 		mkdir -p /w/shipped
-		for p in kernel-core kernel-modules-core kernel-modules; do
+		# kernel-modules-extra has fou, which the GUE fix patches.
+		for p in kernel-core kernel-modules-core kernel-modules kernel-modules-extra; do
 			fetch "/w/$p.rpm" "$(url_bin "$p-$KVER.rpm")"
 			rpm2cpio "/w/$p.rpm" | (cd /w/shipped && cpio -idm)
 			rm -f "/w/$p.rpm"

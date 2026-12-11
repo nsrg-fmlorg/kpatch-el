@@ -140,7 +140,7 @@ VM で起動します (`tools/loadtest.sh`)。VM の中で
 | `tools/kpatchify.py` | 移植を kpatch-build に渡す形にする |
 | `tools/klp-overlay.sh`、`tools/klp-overlay-lds.py`、`tools/klp-overlay/` | 10.2 の klp-build を 10.0 と 10.1 に貸す |
 | `tools/klp-fixes/` | 10 のカーネルに無い、klp-build の objtool への upstream の直し |
-| `tools/klpsymcheck.py` | klp-build のモジュールのシンボルを、配布されたカーネルと突き合わせる |
+| `tools/klpsymcheck.py` | klp-build のモジュールのシンボルと再配置セクションを、配布されたカーネルと突き合わせる |
 | `tools/loadtest.sh`、`tools/loadtest-guest.sh`、`tools/loadtest-bootprep.sh`、`tools/loadtest-bootinfo.sh` | 配布されたカーネルを VM で起動し、モジュールを当て、確かめ、外す |
 | `tools/csum-probe.sh`、`tools/csum-inject.py` | CVE-2026-99999 を当てる前と後で調べる |
 | `tools/tcpopt.py` | CVE-2026-98432 で変わる二つの解放を、IP オプション付きで通す |
