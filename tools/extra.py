@@ -289,9 +289,10 @@ for n, t in enumerate(trees):
         open(f'{t}/arch/x86/kvm/x86.c', 'w', errors='surrogateescape').write(x86)
         kvm_callers(t, kvm_todo[0].endswith('kvm.el8.diff'))
     if lent and n == 0 and 'cond_resched()' in text('net/ipv4/inet_connection_sock.c'):
-        # The klp-build lent to 10.1 does not carry over .static_call_sites,
-        # and the module build then stops on "can't find static_call_key
-        # symbol: __SCK__cond_resched".  Call what the static call calls.
+        # The klp-build lent to 10.1 did not carry over .static_call_sites
+        # when these ports were made (it does now, see klp-overlay.sh), and
+        # the module build stopped on "can't find static_call_key symbol:
+        # __SCK__cond_resched".  Call what the static call calls.
         def listen_stop(s):
             a, b = body(s, 'void inet_csk_listen_stop(struct sock *sk)')
             return s[:a] + s[a:b].replace('\tcond_resched();', '\t__cond_resched();') + s[b:]

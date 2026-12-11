@@ -146,6 +146,7 @@ one over it with `scripts/livepatch.sh`, and checks that:
 | `tools/klp-overlay.sh`, `tools/klp-overlay-lds.py`, `tools/klp-overlay/` | Lends 10.2's klp-build to 10.0 and 10.1 |
 | `tools/klp-fixes/` | Upstream fixes to klp-build's objtool that the kernels of 10 lack |
 | `tools/klpsymcheck.py` | Checks a klp-build module's symbols and relocation sections against the shipped kernel |
+| `tools/klpbugcheck.py` | Checks that every `WARN_ON()` and `BUG()` in a klp-build module kept its `__bug_table` entry |
 | `tools/loadtest.sh`, `tools/loadtest-guest.sh`, `tools/loadtest-bootprep.sh`, `tools/loadtest-bootinfo.sh` | Boots the shipped kernel in a VM and applies, checks and removes the module |
 | `tools/csum-probe.sh`, `tools/csum-inject.py` | Probes CVE-2026-99999 before and after |
 | `tools/tcpopt.py` | Drives the two frees CVE-2026-98432 changes, with IP options present |

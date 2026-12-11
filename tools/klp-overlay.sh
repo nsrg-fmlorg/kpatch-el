@@ -65,6 +65,18 @@ for d in include/uapi lib/bpf bpf; do
 	cp -a "$keep/$d" "$dst/tools/$d"
 done
 rm -rf "$keep"
+# klp diff carries a replaced function's __bug_table, __jump_table,
+# .altinstructions and __ex_table entries over by the marks
+# (ANNOTATE_DATA_SPECIAL) that 10.2's headers put next to each entry.
+# 10.0 and 10.1's headers put none, and klp diff then took no entry at
+# all, without a word: a WARN_ON() in a replaced function was a ud2
+# with nothing in the bug table, which is an oops; its static branches
+# stayed as compiled and its alternatives were never applied.  The
+# headers are the kernel's and stay as they are, so objtool is taught
+# the size of each of those entries instead
+# (objtool-special-entries.diff); tools/klpbugcheck.py counts the result.
+patch -d "$dst" -p1 -f -s --no-backup-if-mismatch \
+	< "$(dirname "$0")/klp-overlay/objtool-special-entries.diff"
 mkdir -p "$dst/scripts/livepatch"
 cp -a "$src/scripts/livepatch/." "$dst/scripts/livepatch/"
 for h in livepatch.h livepatch_external.h livepatch_helpers.h; do

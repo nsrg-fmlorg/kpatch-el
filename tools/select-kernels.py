@@ -12,7 +12,8 @@ are derived from the changed files given on the rest of the command line:
   patches/<distro>/<nvr>.diff,
   patches/<distro>/kpatch/<nvr>.diff              that kernel
   tools/klp-overlay*                              10.0, 10.1 (borrowed klp-build)
-  tools/klpsymcheck.py, tools/klp-fixes/*         10.x (klp-build, and the check
+  tools/klpsymcheck.py, tools/klpbugcheck.py,
+  tools/klp-fixes/*                               10.x (klp-build, and the checks
                                                   after it)
   build.sh, .github/workflows/*                   one kernel per build path
                                                   and distribution: 8.10, 9.0,
@@ -62,7 +63,7 @@ elif sel == 'changed':
             want.add((parts[1], base[:-5]))
         elif f.startswith('tools/klp-overlay'):
             want |= {(d, m) for d in DISTROS for m in ('10.0', '10.1')}
-        elif f == 'tools/klpsymcheck.py' or f.startswith('tools/klp-fixes/'):
+        elif f in ('tools/klpsymcheck.py', 'tools/klpbugcheck.py') or f.startswith('tools/klp-fixes/'):
             want |= {(r['distro'], r['minor']) for r in rows if r['minor'].startswith('10.')}
         elif f == 'build.sh' or f.startswith('.github/workflows/'):
             want |= {(d, m) for d in DISTROS for m in PATHS}

@@ -506,6 +506,9 @@ build_klp() {
 			"/w/shipped/lib/modules/$KVER/System.map" \
 			"/usr/src/kernels/$KVER/Module.symvers" \
 			"/w/shipped/lib/modules/$KVER/kernel" | tee "$OUT/symcheck.txt" || rc=1
+		# And every WARN_ON() and BUG() in it must have kept its
+		# __bug_table entry.
+		python3 -I /w/tools/klpbugcheck.py "$OUT/$NAME.ko" | tee "$OUT/bugcheck.txt" || rc=1
 	fi
 	return $rc
 }
