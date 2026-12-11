@@ -119,8 +119,11 @@ VM で起動します (`tools/loadtest.sh`)。VM の中で
 - IP オプション付きの TCP 接続 2000 本が開いて閉じること
   (`tools/tcpopt.py`)、SYN cookie で確立した IPv4 と IPv6 の接続各 200 本で
   送受信できること (`tools/syncookie.py`)
+- livepatch を当てた状態で `vhost` が読み込めること、差し替えた関数が見る
+  static key をオン・オフできること
 - VM に VMX か SVM がある場合、KVM のゲストを作り、HLT まで走らせ、
-  解放できること (`tools/kvmrun.py`)
+  解放できること、vCPU に届けた INIT でリセットされること
+  (`tools/kvmrun.py`)
 - 前のモジュールを上から読み込まれても `apply` で戻せること、`remove` で
   全部外れること、その間に BUG・Oops・WARNING が出ないこと
 
@@ -145,7 +148,7 @@ VM で起動します (`tools/loadtest.sh`)。VM の中で
 | `tools/csum-probe.sh`、`tools/csum-inject.py` | CVE-2026-99999 を当てる前と後で調べる |
 | `tools/tcpopt.py` | CVE-2026-98432 で変わる二つの解放を、IP オプション付きで通す |
 | `tools/syncookie.py` | SYN cookie で確立する接続 (CVE-2026-99288) |
-| `tools/kvmrun.py` | KVM のゲストを作り、走らせ、解放する (CVE-2022-3344、CVE-2026-99312) |
+| `tools/kvmrun.py` | KVM のゲストを作り、走らせ、解放し、vCPU に INIT を届ける (CVE-2022-3344、CVE-2026-99312) |
 | `tools/doccheck.py` | 両方の README に名前の無いファイルや、切れたリンクがあれば落ちる |
 | `scripts/livepatch.sh` | ホストで、公開したモジュールを当て、確かめ、外す |
 | `scripts/build-local.sh` | 一つのカーネルのモジュールを手元の機械でビルドし、試験する |

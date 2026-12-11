@@ -117,6 +117,10 @@ apply_new ||
 
 modprobe nfnetlink_queue || bad "modprobe nfnetlink_queue"
 modprobe xt_CHECKSUM || bad "modprobe xt_CHECKSUM"
+# vhost as well.  Its vhost_add_used_n() has pr_debug() sites, whose keys
+# are in vhost itself; a module that carried them refused this load on
+# 10.2 (tools/klpsymcheck.py).
+if has vhost; then modprobe vhost || bad "modprobe vhost"; fi
 # kvm and the vendor module.  Where the VM is given VMX or SVM (-cpu host
 # on a host with nested virtualization) the boot has loaded both already,
 # so the patch was applied to them as it was enabled; they are unloaded
@@ -178,8 +182,7 @@ if has gro; then
 		bad "neither gro_list_prepare nor dev_gro_receive in the livepatch"
 	fi
 fi
-# CVE-2026-143467: vhost_add_used_n() (or _ooo()) in vhost, which is not
-# loaded here; the object is there and applies when vhost is loaded.
+# CVE-2026-143467: vhost_add_used_n() (or _ooo()) in vhost, loaded above.
 if has vhost; then
 	if compgen -G "/sys/kernel/livepatch/$name/vhost/vhost_add_used_n*" >/dev/null; then
 		echo "function vhost/vhost_add_used_n: in the livepatch"
@@ -222,6 +225,7 @@ fi
 has kvm && want="$want kvm"
 has svm && [ "$kvmvendor" = kvm_amd ] && want="$want kvm_amd"
 [ -n "$need99999" ] && want="$want nfnetlink_queue xt_CHECKSUM"
+has vhost && want="$want vhost"
 # Read whole, then match: "cmd | grep -q" under pipefail fails when grep
 # stops early and cmd dies of SIGPIPE.
 mods=$(lsmod)
@@ -262,6 +266,26 @@ case $after_csum in
 *) echo "note: the crafted frame did not reach ip_do_fragment on this kernel; TAP path not exercised ($after_csum)" ;;
 esac
 
+# The static branches in the replaced functions.  The kernel rewrites
+# them when their key changes, and a module whose jump table was damaged
+# as it loaded warns then ("can't patch jump_label", 10.2).  The copy of
+# nfqnl_build_packet_message() tests netstamp_needed_key, which chronyd
+# turns on and off with its sockets, so the warning came only on the runs
+# where it happened to do so during the test.  Change the key here
+# instead: with chronyd stopped, a socket that asks for timestamps turns
+# it on, and closing it turns it off.
+systemctl stop chronyd 2>/dev/null
+"$PY" - <<'EOF' || bad "could not open a socket with SO_TIMESTAMP"
+import socket, time
+for i in range(3):
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    s.setsockopt(socket.SOL_SOCKET, getattr(socket, 'SO_TIMESTAMP', 29), 1)
+    time.sleep(0.5)     # the key is changed from a workqueue
+    s.close()
+    time.sleep(0.5)
+EOF
+echo "netstamp_needed_key: turned on and off 3 times"
+
 # CVE-2026-98432's two frees, with IP options present, under the livepatch.
 tcpopt=$("$PY" "$(dirname "$0")/tcpopt.py" 2000 2>&1); echo "$tcpopt"
 case $tcpopt in *"errors=0"*) ;; *) bad "tcpopt.py reported errors" ;; esac
@@ -293,7 +317,7 @@ kvm_hooked() {
 kvm_guest() {
 	[ -n "$kvmvendor" ] || return 0
 	kr=$("$PY" "$(dirname "$0")/kvmrun.py" 20 2>&1); echo "$kr"
-	case $kr in *"runs=20 hlt=20"*) ;; *) bad "$1: kvmrun.py failed under the livepatch" ;; esac
+	case $kr in *"runs=20 hlt=20 "*" init=20") ;; *) bad "$1: kvmrun.py failed under the livepatch" ;; esac
 }
 kvm_hooked "kvm as found"
 kvm_guest "kvm as found"

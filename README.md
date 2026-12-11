@@ -121,8 +121,11 @@ one over it with `scripts/livepatch.sh`, and checks that:
   (`tools/tcpopt.py`), and 200 connections each over IPv4 and IPv6 that
   are completed through SYN cookies send and receive
   (`tools/syncookie.py`);
-- KVM guests are created, run to a HLT and freed (`tools/kvmrun.py`),
-  where the VM is given VMX or SVM;
+- `vhost` loads under the livepatch, and a static key that the replaced
+  functions test can be turned on and off;
+- KVM guests are created, run to a HLT and freed, and an INIT delivered
+  to a vCPU resets it (`tools/kvmrun.py`), where the VM is given VMX or
+  SVM;
 - the earlier module loaded over this one is undone by `apply`, and
   `remove` takes it all off, with no BUG, Oops or WARNING logged.
 
@@ -147,7 +150,7 @@ one over it with `scripts/livepatch.sh`, and checks that:
 | `tools/csum-probe.sh`, `tools/csum-inject.py` | Probes CVE-2026-99999 before and after |
 | `tools/tcpopt.py` | Drives the two frees CVE-2026-98432 changes, with IP options present |
 | `tools/syncookie.py` | Connections completed through SYN cookies (CVE-2026-99288) |
-| `tools/kvmrun.py` | Creates, runs and frees KVM guests (CVE-2022-3344, CVE-2026-99312) |
+| `tools/kvmrun.py` | Creates, runs and frees KVM guests, and delivers an INIT to a vCPU (CVE-2022-3344, CVE-2026-99312) |
 | `tools/doccheck.py` | Fails when a file is not named in both READMEs, or a link is broken |
 | `scripts/livepatch.sh` | Applies, checks and removes a released module on a host |
 | `scripts/build-local.sh` | Builds and load-tests one kernel's module on your own machine |
