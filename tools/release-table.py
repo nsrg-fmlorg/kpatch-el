@@ -18,6 +18,8 @@ import sys
 import tempfile
 
 REPO = 'nsrg-fmlorg/kpatch-el'
+# The revision in the module's name, and in the tag of its release.
+REV = 'r2'
 top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 cache, runs = sys.argv[1], sys.argv[2:]
 os.makedirs(cache, exist_ok=True)
@@ -82,10 +84,10 @@ for run in runs:
         if r[2] != now:
             why.setdefault(k, f'run {run}: built from another diff')
             continue
-        want = 'livepatch_el_r2_' + nvr.replace('.', '_').replace('-', '_') + '.ko'
+        want = f'livepatch_el_{REV}_' + nvr.replace('.', '_').replace('-', '_') + '.ko'
         assert r[0] == want, (r[0], want)
         # Rocky and AlmaLinux name the module alike, so a release each.
-        row[k] = f'{distro} {nvr}.x86_64 {r[1]} r1-{distro}-{minor}'
+        row[k] = f'{distro} {nvr}.x86_64 {r[1]} {REV}-{distro}-{minor}'
 
 for k in kernels:
     if k in row:
