@@ -8,9 +8,8 @@ replace patches: loading a newer one takes the place of the one before,
 so the fixes are kept together in one module rather than one module per
 CVE.
 
-No module is released yet. The first kernel, Rocky Linux
-4.18.0-553.180.1.el8_10, is being built and tested; the others follow
-once it passes.
+Modules are released for 754 kernels, 421 of AlmaLinux and 333 of Rocky
+Linux, 8.3 to 10.3: the ones listed in `tools/kernels.tsv`.
 
 | CVE | What | Upstream fix |
 |---|---|---|
