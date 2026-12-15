@@ -31,7 +31,9 @@ def gh(*a):
 
 
 def listing(run, what, jq):
-    out = gh('api', '--paginate', f'repos/{REPO}/actions/runs/{run}/{what}?per_page=100', '-q', jq)
+    # 30 a page: the jobs of a run of 85 kernels that was re-run answered
+    # 502 to every request for 100.
+    out = gh('api', '--paginate', f'repos/{REPO}/actions/runs/{run}/{what}?per_page=30', '-q', jq)
     return [l.split('\t') for l in out.split('\n') if l]
 
 
