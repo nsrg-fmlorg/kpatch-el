@@ -28,13 +28,13 @@ KVM の二つが効くのは、nested 仮想化を有効にした AMD のホス�
 8 には両方を入れます。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nsrg-fmlorg/kpatch-el/main/scripts/livepatch.sh | sudo bash -s -- apply
+curl -fsSL https://raw.githubusercontent.com/zakinko/kpatch-el/main/scripts/livepatch.sh | sudo bash -s -- apply
 ```
 
 スクリプトは動いているカーネル (`uname -r`) のモジュールを選びます。
 公開したモジュールの無いカーネルでは断り、何も変えません。`check`・
 `status`・`remove` で、確認・表示・取り外しをします。
-nsrg-fmlorg/kpatch-cve-2026-98432、kpatch-alma-cve-2026-99999、
+zakinko/kpatch-cve-2026-98432、kpatch-alma-cve-2026-99999、
 kpatch-rocky-cve-2026-99999 のモジュールが既に読み込まれていれば、
 置き換えて取り外します。livepatch は再起動すると消えます。
 

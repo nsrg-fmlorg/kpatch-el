@@ -11,7 +11,7 @@
 # (tools/syncookie.py, CVE-2026-99288) and a KVM guest
 # (tools/kvmrun.py, CVE-2022-3344 and CVE-2026-99312); then disables and
 # removes it.  With OLDKO= set to the kernel's module from
-# nsrg-fmlorg/kpatch-cve-2026-98432, that one is loaded first, and the
+# zakinko/kpatch-cve-2026-98432, that one is loaded first, and the
 # new one must replace it; with OLDREF= also set, that repository's own
 # script must then refuse to put its module back over the new one; and
 # when that module is loaded all the same, livepatch.sh must recover.
@@ -100,7 +100,7 @@ fi
 # the script from GitHub, the module from the release, SHA-256 checked.
 # SCRIPT_REF is the branch whose script is fetched (main unless the
 # workflow runs on another).
-RAW=https://raw.githubusercontent.com/nsrg-fmlorg/kpatch-el/${SCRIPT_REF:-main}/scripts/livepatch.sh
+RAW=https://raw.githubusercontent.com/zakinko/kpatch-el/${SCRIPT_REF:-main}/scripts/livepatch.sh
 apply_new() {
 	if [ "${FROM_RELEASE:-}" = 1 ]; then
 		curl -fsSL "$RAW" | bash -s -- apply

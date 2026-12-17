@@ -69,10 +69,10 @@ for p in kernel kernel-core kernel-modules kernel-modules-core kernel-modules-ex
 done
 ls "$W/rpms"
 
-# The module this kernel had from nsrg-fmlorg/kpatch-cve-2026-98432, if
+# The module this kernel had from zakinko/kpatch-cve-2026-98432, if
 # it had one: the guest loads it first, and the new module must replace
 # it (kpatch-build and klp-build both build replace patches).
-OLDREPO=nsrg-fmlorg/kpatch-cve-2026-98432
+OLDREPO=zakinko/kpatch-cve-2026-98432
 OLDKO=livepatch_cve_2026_98432_$(echo "$NVR" | tr '.-' '__').ko
 if curl -sfL -o "$W/$OLDKO" "https://github.com/$OLDREPO/releases/download/$DISTRO-$NVR/$OLDKO"; then
 	echo "earlier module: $OLDKO ($(sha256sum "$W/$OLDKO" | cut -d' ' -f1))"

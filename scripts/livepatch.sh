@@ -6,7 +6,7 @@
 # Run as root.
 #
 # On a host running this kernel's module from an earlier repository
-# (nsrg-fmlorg/kpatch-cve-2026-98432, kpatch-alma-cve-2026-99999 or
+# (zakinko/kpatch-cve-2026-98432, kpatch-alma-cve-2026-99999 or
 # kpatch-rocky-cve-2026-99999) or an earlier revision of this one, apply
 # replaces it: the new patch takes over atomically, and the earlier
 # module, then disabled, is unloaded.
@@ -17,7 +17,7 @@
 #        livepatch.sh remove
 #
 # Or straight from GitHub, which downloads the module from the release:
-#   curl -fsSL https://raw.githubusercontent.com/nsrg-fmlorg/kpatch-el/main/scripts/livepatch.sh | sudo bash -s -- apply
+#   curl -fsSL https://raw.githubusercontent.com/zakinko/kpatch-el/main/scripts/livepatch.sh | sudo bash -s -- apply
 #
 # module.ko defaults to /var/lib/livepatch/<name>.ko; when it is missing,
 # apply downloads it from the kernel's release and refuses it unless its
@@ -27,7 +27,7 @@
 # test uses this script for apply and remove.
 set -uo pipefail
 
-REPO=nsrg-fmlorg/kpatch-el
+REPO=zakinko/kpatch-el
 
 # Released, load-tested modules: distribution (the one that built the
 # kernel, see DISTRO below), kernel release, SHA-256, release tag.

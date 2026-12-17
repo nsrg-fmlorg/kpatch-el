@@ -16,7 +16,7 @@ on:
         type: boolean
         default: false
       old_ref:
-        description: branch of nsrg-fmlorg/kpatch-cve-2026-98432 whose livepatch.sh must refuse to replace this module (empty to skip)
+        description: branch of zakinko/kpatch-cve-2026-98432 whose livepatch.sh must refuse to replace this module (empty to skip)
         default: ''
 
 permissions:

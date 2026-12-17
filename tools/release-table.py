@@ -17,7 +17,7 @@ import subprocess
 import sys
 import tempfile
 
-REPO = 'nsrg-fmlorg/kpatch-el'
+REPO = 'zakinko/kpatch-el'
 # The revision in the module's name, and in the tag of its release.
 REV = 'r2'
 top = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

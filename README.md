@@ -27,13 +27,13 @@ The two KVM fixes matter on AMD hosts with nested virtualization enabled
 CVE-2026-99312 fixes a path that fix opened, so 8 takes both.
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/nsrg-fmlorg/kpatch-el/main/scripts/livepatch.sh | sudo bash -s -- apply
+curl -fsSL https://raw.githubusercontent.com/zakinko/kpatch-el/main/scripts/livepatch.sh | sudo bash -s -- apply
 ```
 
 The script picks the module for the running kernel (`uname -r`); a kernel
 with no released module is refused and nothing changes. `check`,
 `status` and `remove` check, show and undo it. A module from
-nsrg-fmlorg/kpatch-cve-2026-98432, kpatch-alma-cve-2026-99999 or
+zakinko/kpatch-cve-2026-98432, kpatch-alma-cve-2026-99999 or
 kpatch-rocky-cve-2026-99999 already loaded is replaced and unloaded. A
 livepatch does not survive a reboot.
 
